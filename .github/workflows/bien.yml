@@ -1,0 +1,32 @@
+name: bien-query
+on:
+  workflow_dispatch:
+    inputs:
+      sql:
+        description: "SQL query"
+        required: true
+permissions:
+  contents: write
+jobs:
+  query:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+      - run: sudo apt-get install -y libpq-dev
+      - run: Rscript -e 'install.packages(c("DBI","RPostgres"))'
+      - name: Run query
+        env:
+          SQL: ${{ inputs.sql }}
+        run: |
+          Rscript -e '
+            con <- DBI::dbConnect(RPostgres::Postgres(),
+              host = "vegbiendev.nceas.ucsb.edu", dbname = "public_vegbien",
+              user = "public_bien", password = "bien_public")
+            df <- DBI::dbGetQuery(con, Sys.getenv("SQL"))
+            write.csv(df, "result.csv", row.names = FALSE)'
+      - run: |
+          git config user.name "bot"; git config user.email "bot@users.noreply.github.com"
+          git add result.csv && git commit -m "query result" && git push
